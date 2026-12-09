@@ -85,9 +85,9 @@ function errMessage(err: unknown): string {
 }
 
 function formatZodError(error: {
-  issues: { path: (string | number)[]; message: string }[];
+  issues: { path: PropertyKey[]; message: string }[];
 }): string {
   return error.issues
-    .map((i) => `  - ${i.path.join(".") || "<root>"}: ${i.message}`)
+    .map((i) => `  - ${i.path.map(String).join(".") || "<root>"}: ${i.message}`)
     .join("\n");
 }
