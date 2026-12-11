@@ -196,7 +196,7 @@ REPOGUARD_ROOT=~/code ./scripts/portfolio-audit.sh
 REPOGUARD_ROOT=~/code ./scripts/dependency-sweep.sh --criticals
 
 # AI deep-pass: have Claude Code validate seed findings into findings.json
-#   (restricted to read + write-file tools, per-repo $ budget cap)
+#   (read-only tools; the script saves Claude's JSON output; per-repo $ budget cap)
 cd some-repo && ./scripts/claude-deep-pass.sh
 ```
 
