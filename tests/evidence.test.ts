@@ -73,4 +73,21 @@ describe("collectEvidence", () => {
     const evidence = collectEvidence(root, discovery, config);
     expect(evidence.seedFindings.some((f) => f.category === "secrets")).toBe(false);
   });
+
+  it("flags a real key even when the rest of the line has placeholder words", () => {
+    const root = makeTempRepo({
+      "a.js": `const key = "${FAKE_AWS_KEY}"; // latest\n`,
+      "b.jsx": `const el = <Widget k="${FAKE_AWS_KEY}" />;\n`,
+      "c.js": `const attestationKey = "${FAKE_AWS_KEY}"; // contest sample\n`,
+    });
+    repos.push(root);
+    const config = scopedConfig();
+    const discovery = discover(root, config);
+    const evidence = collectEvidence(root, discovery, config);
+    const files = evidence.seedFindings
+      .filter((f) => f.category === "secrets")
+      .map((f) => f.file)
+      .sort();
+    expect(files).toEqual(["a.js", "b.jsx", "c.js"]);
+  });
 });
