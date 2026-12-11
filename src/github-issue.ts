@@ -30,6 +30,7 @@ export interface SyncIssueOptions {
 interface GitHubIssue {
   number: number;
   body: string | null;
+  user?: { login: string } | null;
   pull_request?: unknown;
 }
 
@@ -140,8 +141,10 @@ export async function syncSecurityIssue(options: SyncIssueOptions): Promise<void
     `${issueUrl}?state=open&per_page=100`,
     options.token,
   );
+  // Only trust the issue this workflow opened: anyone can file one carrying the marker.
   const marked = issues.find(
     (issue) =>
+      issue.user?.login === "github-actions[bot]" &&
       issue.pull_request === undefined &&
       typeof issue.body === "string" &&
       issue.body.includes(ISSUE_MARKER),

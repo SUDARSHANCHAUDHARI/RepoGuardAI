@@ -7,8 +7,9 @@
 # non-interactively to validate the seed findings against the real code and
 # rewrite repoguard-results/findings.json, then regenerates the reports.
 #
-# Safety: Claude is given ONLY read + file-write tools (NO Bash, so it cannot
-# run shell commands), edits are auto-accepted, and spend is capped per repo.
+# Safety: Claude is given ONLY read tools plus write access to
+# repoguard-results/findings.json (NO Bash, no other file writes), so text in
+# the audited repo cannot steer it into editing code. Spend is capped per repo.
 #
 # Usage:
 #   cd /path/to/repo && claude-deep-pass.sh     # audit the current repo
@@ -82,8 +83,7 @@ for repo in "${repos[@]}"; do
 
   out="repoguard-results/claude-deep-pass.json"
   claude -p "$PROMPT" \
-    --allowedTools "Read,Grep,Glob,Write,Edit" \
-    --permission-mode acceptEdits \
+    --allowedTools "Read,Grep,Glob,Write(./repoguard-results/findings.json),Edit(./repoguard-results/findings.json)" \
     --max-budget-usd "$BUDGET" \
     --no-session-persistence \
     --output-format json > "$out" 2>"repoguard-results/claude-deep-pass.err" || true
