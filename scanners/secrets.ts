@@ -24,7 +24,7 @@ const PATTERNS: Pattern[] = [
   },
 ];
 
-/** Substrings that mark a match as a placeholder, not a real secret. */
+/** Substrings that mark a matched value as a placeholder, not a real secret. */
 const PLACEHOLDER = [
   "example",
   "changeme",
@@ -34,9 +34,7 @@ const PLACEHOLDER = [
   "xxxx",
   "process.env",
   "import.meta.env",
-  "<",
   "dummy",
-  "test",
   "sample",
 ];
 
@@ -56,10 +54,12 @@ export const secretsScanner = {
       for (let i = 0; i < lines.length; i++) {
         const line = lines[i]!;
         if (line.length > 500) continue; // skip minified/blob lines
-        const lower = line.toLowerCase();
         for (const p of PATTERNS) {
-          if (!p.regex.test(line)) continue;
-          if (PLACEHOLDER.some((ph) => lower.includes(ph))) continue;
+          const match = p.regex.exec(line);
+          if (!match) continue;
+          // Judge the matched value only; words elsewhere on the line say nothing about it.
+          const value = match[0].toLowerCase();
+          if (PLACEHOLDER.some((ph) => value.includes(ph))) continue;
           findings.push(
             makeFinding("SECRET", ++n, {
               title: `Possible ${p.label} in ${rel}`,
