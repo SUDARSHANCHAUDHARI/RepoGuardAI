@@ -90,4 +90,22 @@ describe("collectEvidence", () => {
       .sort();
     expect(files).toEqual(["a.js", "b.jsx", "c.js"]);
   });
+
+  it("flags unquoted secrets in .env, YAML and properties files only", () => {
+    const root = makeTempRepo({
+      ".env": "API_KEY=sk_live_abc123def456\nDB_HOST=localhost\n",
+      "config/app.yml": "db:\n  password: hunter2hunter2\n  ref: ${DB_PASSWORD}\n",
+      "app.properties": "spring.datasource.password=s3cr3tValue99\n",
+      "notes.md": "password: hunter2hunter2\n",
+    });
+    repos.push(root);
+    const config = scopedConfig();
+    const discovery = discover(root, config);
+    const evidence = collectEvidence(root, discovery, config);
+    const hits = evidence.seedFindings
+      .filter((f) => f.category === "secrets")
+      .map((f) => `${f.file}:${f.line}`)
+      .sort();
+    expect(hits).toEqual([".env:1", "app.properties:1", "config/app.yml:2"]);
+  });
 });
