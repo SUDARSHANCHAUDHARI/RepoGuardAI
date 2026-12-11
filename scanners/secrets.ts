@@ -5,6 +5,14 @@ interface Pattern {
   label: string;
   regex: RegExp;
   severity: Finding["severity"];
+  /** Restricts the pattern to matching files; all text files when absent. */
+  appliesTo?: (rel: string) => boolean;
+}
+
+/** `.env*`, YAML and properties files, where values are commonly unquoted. */
+function isKeyValueFile(rel: string): boolean {
+  const base = rel.split("/").pop() ?? rel;
+  return base.startsWith(".env") || /\.(ya?ml|properties)$/i.test(base);
 }
 
 const PATTERNS: Pattern[] = [
@@ -21,6 +29,14 @@ const PATTERNS: Pattern[] = [
     regex:
       /\b(?:api[_-]?key|secret|token|password|passwd|access[_-]?key)\b\s*[:=]\s*['"][^'"\s]{8,}['"]/i,
     severity: "high",
+  },
+  {
+    label: "Generic assigned secret",
+    // Unquoted `KEY=value` / `key: value`; values starting with a quote or `$`/`{` (references) are excluded.
+    regex:
+      /^\s*(?:export\s+)?[\w.-]*(?:api[_-]?key|secret|token|password|passwd|access[_-]?key)[\w.-]*\s*[:=]\s*[^'"\s#${][^\s#]{7,}/i,
+    severity: "high",
+    appliesTo: isKeyValueFile,
   },
 ];
 
@@ -55,6 +71,7 @@ export const secretsScanner = {
         const line = lines[i]!;
         if (line.length > 500) continue; // skip minified/blob lines
         for (const p of PATTERNS) {
+          if (p.appliesTo && !p.appliesTo(rel)) continue;
           const match = p.regex.exec(line);
           if (!match) continue;
           // Judge the matched value only; words elsewhere on the line say nothing about it.
