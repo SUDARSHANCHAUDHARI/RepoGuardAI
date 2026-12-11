@@ -27279,7 +27279,8 @@ var configSchema = external_exports.object({
   ]),
   report: external_exports.object({
     formats: external_exports.array(reportFormatSchema).default(["markdown", "json", "sarif"]),
-    outputDirectory: external_exports.string().default("repoguard-results")
+    // A scanned repo's config must not steer report writes outside itself.
+    outputDirectory: external_exports.string().refine((dir) => !dir.split(/[\\/]/).includes(".."), "outputDirectory must stay inside the repository").default("repoguard-results")
   }).default({ formats: ["markdown", "json", "sarif"], outputDirectory: "repoguard-results" }),
   scanners: external_exports.object({
     disabled: external_exports.array(external_exports.string()).default([]),

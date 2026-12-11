@@ -19912,7 +19912,8 @@ var configSchema = external_exports.object({
   ]),
   report: external_exports.object({
     formats: external_exports.array(reportFormatSchema).default(["markdown", "json", "sarif"]),
-    outputDirectory: external_exports.string().default("repoguard-results")
+    // A scanned repo's config must not steer report writes outside itself.
+    outputDirectory: external_exports.string().refine((dir) => !dir.split(/[\\/]/).includes(".."), "outputDirectory must stay inside the repository").default("repoguard-results")
   }).default({ formats: ["markdown", "json", "sarif"], outputDirectory: "repoguard-results" }),
   scanners: external_exports.object({
     disabled: external_exports.array(external_exports.string()).default([]),
@@ -20018,7 +20019,7 @@ async function syncSecurityIssue(options) {
     options.token
   );
   const marked = issues.find(
-    (issue2) => issue2.pull_request === void 0 && typeof issue2.body === "string" && issue2.body.includes(ISSUE_MARKER)
+    (issue2) => issue2.user?.login === "github-actions[bot]" && issue2.pull_request === void 0 && typeof issue2.body === "string" && issue2.body.includes(ISSUE_MARKER)
   );
   const existing = marked?.body ? { number: marked.number, body: marked.body } : null;
   const mutation = issueMutation(report.findings, existing, options.runUrl);

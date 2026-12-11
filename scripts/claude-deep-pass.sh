@@ -7,10 +7,9 @@
 # non-interactively to validate the seed findings against the real code and
 # rewrite repoguard-results/findings.json, then regenerates the reports.
 #
-# Safety: the audited repo is untrusted input, so Claude gets ONLY read tools
-# (Read, Grep, Glob — no Write, Edit or Bash) and cannot change any file. It
-# prints the findings JSON; this script validates it and saves findings.json.
-# Spend is capped per repo.
+# Safety: Claude is given ONLY read tools plus write access to
+# repoguard-results/findings.json (NO Bash, no other file writes), so text in
+# the audited repo cannot steer it into editing code. Spend is capped per repo.
 #
 # Usage:
 #   cd /path/to/repo && claude-deep-pass.sh     # audit the current repo
@@ -66,20 +65,9 @@ PROMPT='Perform a security and code-quality audit of THIS repository (the curren
 
 Read and follow repoguard-results/instructions/claude-instructions.md exactly. It references repoguard-results/evidence.json, which holds deterministic seed findings from automated scanners. Validate EACH seed finding against the actual code by opening the referenced file:line.
 
-Then output your validated findings as a single JSON object of the form {"findings":[...]}, using the RepoGuard finding schema (fields: id,title,severity,category,status,confidence,file,line,endpoint,description,evidence,impact,triggerCondition,reproduction,recommendedFix). For every finding set status to exactly one of: confirmed | potential | manual-verification | rejected. Reject scanner false positives explicitly with a one-line reason (e.g. secrets inside vendored/dependency code, or a control that is actually present). Only mark confirmed when you can quote the code at a real file:line. You may add genuine findings the scanners missed.
+Then OVERWRITE repoguard-results/findings.json with your validated findings, using the RepoGuard finding schema (fields: id,title,severity,category,status,confidence,file,line,endpoint,description,evidence,impact,triggerCondition,reproduction,recommendedFix). For every finding set status to exactly one of: confirmed | potential | manual-verification | rejected. Reject scanner false positives explicitly with a one-line reason (e.g. secrets inside vendored/dependency code, or a control that is actually present). Only mark confirmed when you can quote the code at a real file:line. You may add genuine findings the scanners missed.
 
-You cannot write files; do not try. Do not run the application. Your final message must be ONLY that JSON object — no prose, no code fences.'
-
-save_findings() { # $1 claude json output, $2 findings.json — writes only if the result parses
-  node -e '
-    const fs=require("fs");
-    const text=String(JSON.parse(fs.readFileSync(process.argv[1],"utf8")).result??"");
-    const json=text.slice(text.indexOf("{"),text.lastIndexOf("}")+1);
-    const parsed=JSON.parse(json);
-    if(!Array.isArray(parsed.findings)) throw new Error("no findings array");
-    fs.writeFileSync(process.argv[2],JSON.stringify(parsed,null,2)+"\n");
-  ' "$1" "$2"
-}
+Do NOT modify any file other than repoguard-results/findings.json. Do not run the application. When done, print a one-line summary: confirmed/potential/manual/rejected counts.'
 
 count_status() { # $1 findings.json, $2 status
   node -e 'try{const f=require(process.argv[1]);console.log(f.findings.filter(x=>x.status===process.argv[2]).length)}catch{console.log(0)}' "$1" "$2" 2>/dev/null || echo 0
@@ -95,22 +83,19 @@ for repo in "${repos[@]}"; do
 
   out="repoguard-results/claude-deep-pass.json"
   claude -p "$PROMPT" \
-    --tools "Read,Grep,Glob" \
-    --allowedTools "Read,Grep,Glob" \
+    --allowedTools "Read,Grep,Glob,Write(./repoguard-results/findings.json),Edit(./repoguard-results/findings.json)" \
     --max-budget-usd "$BUDGET" \
     --no-session-persistence \
     --output-format json > "$out" 2>"repoguard-results/claude-deep-pass.err" || true
 
-  fj="repoguard-results/findings.json"
-  saved="" ; save_findings "$out" "$fj" 2>>"repoguard-results/claude-deep-pass.err" || saved=" (no valid JSON; findings.json unchanged)"
-
   cost="$(node -e 'try{const r=require(process.argv[1]);console.log((r.total_cost_usd??r.cost_usd??0).toFixed?"$"+(r.total_cost_usd??r.cost_usd??0).toFixed(3):"?")}catch{console.log("?")}' "$out" 2>/dev/null)"
 
   repoguard report . >/dev/null 2>&1
+  fj="repoguard-results/findings.json"
   conf=$(count_status "$fj" confirmed); pot=$(count_status "$fj" potential)
   man=$(count_status "$fj" manual-verification); rej=$(count_status "$fj" rejected)
 
-  printf "%-26s %-8s %-38s %s\n" "$name" "$seed" "$conf/$pot/$man/$rej" "${cost:-?}$saved"
+  printf "%-26s %-8s %-38s %s\n" "$name" "$seed" "$conf/$pot/$man/$rej" "${cost:-?}"
 done
 
 echo
