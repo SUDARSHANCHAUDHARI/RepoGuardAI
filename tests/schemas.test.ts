@@ -81,6 +81,12 @@ describe("configSchema", () => {
     expect(cfg.mode.minimumConfidence).toBe(75);
   });
 
+  it("rejects an outputDirectory that escapes the repository", () => {
+    expect(configSchema.safeParse({ report: { outputDirectory: "../out" } }).success).toBe(false);
+    expect(configSchema.safeParse({ report: { outputDirectory: "a/../../b" } }).success).toBe(false);
+    expect(configSchema.safeParse({ report: { outputDirectory: "out/reports" } }).success).toBe(true);
+  });
+
   it("defaultConfig matches schema defaults", () => {
     expect(defaultConfig().report.outputDirectory).toBe("repoguard-results");
   });
